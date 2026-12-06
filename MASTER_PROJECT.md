@@ -14,7 +14,7 @@ A: rule-based decision policies; B: Bayesian information-aware policies; C: adap
 - Confirmed: use random opponents initially, not hand-designed strategic opponents. The exact randomization distribution is not yet fixed; specify it reproducibly and keep it constant across conditions. Random play is a baseline, not a claim about human behavior.
 - Owner emphasizes imperfect human memory; initial experiments should not require exhaustive recall. Specific memory conditions remain proposed.
 - Proposed: measure game progression continuously as draw-pile depletion (1 - N/29 under standard three-player setup); keep remaining Exploding Kittens and survivors separate. No hard early/late boundaries selected.
-- Proposed: compare immediate, threshold-based and probabilistic stealing policies; repeated opportunities are part of the research question, not a predetermined optimal behavior. Preserve official triples as a legal rule while considering a restricted initial policy class.
+- Proposed: compare immediate, contextual and probabilistic stealing policies; repeated opportunities are part of the research question, not a predetermined optimal behavior. Owner clarified that draw-pile size alone is insufficient as a stealing trigger; use opponent hand size, remembered public Defuse uses, own resources and other context. Draw-pile size remains a progression variable or deliberately simple benchmark. Observed Defuse use is not proof of current absence. Preserve official triples as a legal rule while considering a restricted initial policy class.
 - Initial hypotheses H1, H2 and H8 are drafted in docs/initial_hypotheses.md. Next: specify policy comparisons, randomization and controls, then validate and analyze. No computational results yet.
 ## Research questions
 First compare early resource expenditure against retaining resources for later, with all other policy choices held constant as far as feasible. Evaluate win probability, uncertainty, sensitivity to opponent behavior and seating.
@@ -25,5 +25,7 @@ First compare early resource expenditure against retaining resources for later, 
 4. Validate independent statistical models with analytic checks, seeded tests and symmetric controls.
 5. Run Monte Carlo experiments; estimate strategy effects and uncertainty in R. Use MCMC only when warranted by the model.
 6. Document results and reproducibility; consider cloud computation later.
+## Companion research journal
+The [living research journal](https://chatgpt.com/space/page_1a4422960fa48191929793e54e208034) documents discussion, reasoning and next steps, with a proposed daily update protocol for Bookie. GitHub remains authoritative for technical definitions.
 ## Open decisions
 Standard versus faster official variant (standard recommended), experiment policy parameters, statistical model and cloud resource budget. No simulation results yet.
