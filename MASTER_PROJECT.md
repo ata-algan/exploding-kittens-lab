@@ -6,6 +6,8 @@ Updated 2026-12-06. Status: research foundation established in GitHub; mathemati
 - R is central for Bayesian inference and MCMC; Python for computational modeling.
 - Guided development: explain important reasoning, code and methodological choices.
 - GitHub is the source of truth. Keep private unless owner requests otherwise.
+## Confirmed card valuation principle
+Card values must be context-dependent throughout the research. The value of a card depends on available information, resources, game stage, and opponents, rather than an invariant point score. Simplified fixed-value comparators may be considered only as explicitly labeled research controls, not as the main model.
 ## Confirmed development sequence
 A: rule-based decision policies; B: Bayesian information-aware policies; C: adaptive opponent-aware policies. Validate each stage before advancing. This sequence is agreed; precise policies and belief assumptions are still open.
 ## Research questions
