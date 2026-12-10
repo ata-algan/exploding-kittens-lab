@@ -8,7 +8,7 @@ cards remain in the deck and can be stolen, with their actions disabled.
 
 import argparse
 from collections import Counter, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import sqrt
 import platform
 from random import Random
@@ -118,47 +118,82 @@ def choose_action(hand, can_steal, draw_probability, rng):
     return rng.choice(actions)
 
 
+@dataclass
+class GameState:
+    hands: list[list[str]]
+    pile: deque[str]
+    active: set[int] = field(default_factory=lambda: {0, 1, 2})
+    personal_turns: list[int] = field(default_factory=lambda: [0, 0, 0])
+    last_defuse: list[float] = field(default_factory=lambda: [float("-inf")] * 3)
+    completed_turns: int = 0
+    seat: int = 0
+    turns_left: int = 1
+    under_attack: bool = False
+
+    @classmethod
+    def from_setup(cls, setup):
+        return cls([list(hand) for hand in setup.hands], deque(setup.pile))
+
+    def fork(self):
+        return GameState(
+            [hand.copy() for hand in self.hands], self.pile.copy(), self.active.copy(),
+            self.personal_turns.copy(), self.last_defuse.copy(), self.completed_turns,
+            self.seat, self.turns_left, self.under_attack,
+        )
+
+
 def play_game(setup, focal_seat, hold_turns, settings, rng, trace=None):
-    hands = [list(hand) for hand in setup.hands]
-    pile = deque(setup.pile)
-    active = {0, 1, 2}
-    personal_turns = [0, 0, 0]
-    last_defuse = [float("-inf")] * 3
-    completed_turns = 0
-    seat = 0
-    turns_left = 1
-    under_attack = False
+    return play_from_state(GameState.from_setup(setup), focal_seat, hold_turns, settings, rng, trace)
+
+
+def play_from_state(state, focal_seat, hold_turns, settings, rng, trace=None, focal_policy=None):
+    """Mutate a state until game over or a focal policy pauses before acting.
+
+    A focal policy returns None to pause, False to pass on stealing, True to
+    choose a pair normally, or two hand indices to spend a specified pair.
+    """
+    hands, pile, active = state.hands, state.pile, state.active
+    personal_turns, last_defuse = state.personal_turns, state.last_defuse
     focal_stole = False
 
     while len(active) > 1:
+        seat, turns_left = state.seat, state.turns_left
         clockwise = [(seat + offset) % 3 for offset in (1, 2)]
         opponents = [other for other in clockwise if other in active]
         next_seat = opponents[0]
-        personal_turns[seat] += 1
         hand = hands[seat]
         pairs = [card for card, count in Counter(hand).items() if card in CAT_CARDS and count >= 2]
         candidates = [other for other in opponents if hands[other]]
         can_steal = bool(pairs and candidates)
         focal_turn = seat == focal_seat
-        if focal_turn:
-            steal = can_steal and personal_turns[seat] > hold_turns
+        if focal_turn and focal_policy is not None:
+            steal = focal_policy(state, pairs, candidates)
+            if steal is None:
+                return None
+        elif focal_turn:
+            steal = can_steal and personal_turns[seat] + 1 > hold_turns
         else:
             action = choose_action(hand, can_steal, settings.draw_probability, rng)
             steal = action == "Steal"
+        personal_turns[seat] += 1
 
         # The pilot permits at most one theft per turn.
         if steal:
             if focal_turn:
                 target = choose_target(
                     candidates, list(map(len, hands)), last_defuse,
-                    completed_turns, settings.memory_turns, rng,
+                    state.completed_turns, settings.memory_turns, rng,
                 )
                 focal_stole = True
             else:
                 target = rng.choice(candidates)
-            pair = rng.choice(pairs)
-            hand.remove(pair)
-            hand.remove(pair)
+            if isinstance(steal, tuple):
+                for index in sorted(steal, reverse=True):
+                    hand.pop(index)
+            else:
+                pair = rng.choice(pairs)
+                hand.remove(pair)
+                hand.remove(pair)
             other_hand = hands[target]
             hand.append(other_hand.pop(rng.randrange(len(other_hand))))
         if focal_turn or steal:
@@ -174,7 +209,7 @@ def play_game(setup, focal_seat, hold_turns, settings, rng, trace=None):
                 hand.remove("Defuse")
                 # An available Defuse is always used, with uniform reinsertion.
                 pile.insert(rng.randrange(len(pile) + 1), "Kitten")
-                last_defuse[seat] = completed_turns + 1
+                last_defuse[seat] = state.completed_turns + 1
             else:
                 active.remove(seat)
                 hand.clear()
@@ -182,19 +217,19 @@ def play_game(setup, focal_seat, hold_turns, settings, rng, trace=None):
         else:
             hand.remove(action)
 
-        completed_turns += 1
+        state.completed_turns += 1
         upcoming_seat = seat
         if action == "Attack":
-            remaining = turns_left + 2 if under_attack else 2
+            remaining = turns_left + 2 if state.under_attack else 2
             upcoming_seat = next_seat
-            under_attack = True
+            state.under_attack = True
         elif remaining == 0:
             upcoming_seat = next_seat
             remaining = 1
-            under_attack = False
+            state.under_attack = False
         if trace is not None:
             trace.append((seat, action, drawn, upcoming_seat, remaining))
-        seat, turns_left = upcoming_seat, remaining
+        state.seat, state.turns_left = upcoming_seat, remaining
 
     return focal_seat in active, focal_stole
 
