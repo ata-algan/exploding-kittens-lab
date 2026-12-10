@@ -83,4 +83,4 @@ Across the five setups, waiting until personal turn 15 reduced win rates by 4.31
 
 ## Reproduce and verify
 
-Run `python eksl_turn_sweep.py --trials 10000 --seed 20261210` from the repository root. Python 3.12.16 generated these tables. The tests checked deck composition, what each setup shares or varies, the turn-1 reference, and seeded reproducibility. The original two-strategy program produced the same output byte for byte after generalizing its setup generator.
+Run `python eksl_turn_sweep.py --trials 10000 --seed 20261210 --turns 1 2 3 6 7 15` from the repository root. Python 3.12.16 generated these tables. The tests checked deck composition, what each setup shares or varies, the turn-1 reference, and seeded reproducibility. The original two-strategy program produced the same output byte for byte after generalizing its setup generator.

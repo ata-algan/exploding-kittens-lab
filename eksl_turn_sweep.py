@@ -1,4 +1,4 @@
-"""Compare six earliest stealing turns under the five original pilot setups."""
+"""Compare earliest stealing turns under the five original pilot setups."""
 
 import argparse
 from math import sqrt
@@ -8,12 +8,15 @@ from statistics import NormalDist, mean, stdev
 
 from eksl_pilot import SCENARIOS, Settings, play_game, random_setup, scenario_setups
 
-TURNS = (1, 2, 3, 6, 7, 15)
+TURNS = (1, 2, 3, 6, *range(7, 16))
 
 
-def run_turn_sweep(trials=10_000, seed=20261210):
+def run_turn_sweep(trials=10_000, seed=20261210, turns=TURNS):
     if trials < 2:
         raise ValueError("Use at least two trials to estimate uncertainty.")
+    turns = tuple(turns)
+    if len(turns) < 2 or turns[0] != 1 or any(a >= b for a, b in zip(turns, turns[1:])):
+        raise ValueError("Choose increasing turn numbers starting at turn 1.")
 
     settings = Settings()
     seeds = Random(seed)
@@ -25,17 +28,17 @@ def run_turn_sweep(trials=10_000, seed=20261210):
         play_rng = Random(seeds.getrandbits(64))
         seats = [index % 3 for index in range(trials)]
         setup_rng.shuffle(seats)
-        outcomes = {turn: [] for turn in TURNS}
-        steals = {turn: 0 for turn in TURNS}
+        outcomes = {turn: [] for turn in turns}
+        steals = {turn: 0 for turn in turns}
         for seat in seats:
-            setups = scenario_setups(scenario, reference, setup_rng, count=len(TURNS))
-            for turn, setup in zip(TURNS, setups, strict=True):
+            setups = scenario_setups(scenario, reference, setup_rng, count=len(turns))
+            for turn, setup in zip(turns, setups, strict=True):
                 won, stole = play_game(setup, seat, turn - 1, settings, play_rng)
                 outcomes[turn].append(int(won))
                 steals[turn] += stole
 
         rows = []
-        for turn in TURNS:
+        for turn in turns:
             differences = [won - baseline for won, baseline in zip(outcomes[turn], outcomes[1])]
             gap = 100 * mean(differences)
             margin = 100 * critical_value * stdev(differences) / sqrt(trials)
@@ -47,10 +50,12 @@ def run_turn_sweep(trials=10_000, seed=20261210):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--trials", type=int, default=10_000, help="six-game trials per setup")
+    parser.add_argument("--trials", type=int, default=10_000, help="trials per starting setup")
     parser.add_argument("--seed", type=int, default=20261210)
+    parser.add_argument("--turns", type=int, nargs="+", default=TURNS,
+                        help="increasing earliest turns to test, starting with 1")
     args = parser.parse_args()
-    results = run_turn_sweep(args.trials, args.seed)
+    results = run_turn_sweep(args.trials, args.seed, args.turns)
     print(f"Python {platform.python_version()} | seed {args.seed} | {args.trials:,} trials per setup")
     for scenario, rows in results.items():
         print(f"\n### {scenario}\n")
