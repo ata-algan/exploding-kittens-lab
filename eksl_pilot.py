@@ -71,22 +71,30 @@ def redeal_hands(hands, rng):
     return make_hands(shuffled(dealt_cards, rng))
 
 
-def setup_pair(scenario, reference, rng):
+def scenario_setups(scenario, reference, rng, count):
     if scenario == "Fixed hands, shuffled pile":
         setup = Setup(reference.hands, shuffled(reference.pile, rng))
-        return setup, setup
+        return (setup,) * count
     if scenario == "Fixed pile, redealt hands":
         setup = Setup(redeal_hands(reference.hands, rng), reference.pile)
-        return setup, setup
+        return (setup,) * count
 
     setup = random_setup(rng)
     if scenario == "Shared hands, independent piles":
-        return setup, Setup(setup.hands, shuffled(setup.pile, rng))
+        return (setup,) + tuple(
+            Setup(setup.hands, shuffled(setup.pile, rng)) for _ in range(count - 1)
+        )
     if scenario == "Shared pile, independent hands":
-        return setup, Setup(redeal_hands(setup.hands, rng), setup.pile)
+        return (setup,) + tuple(
+            Setup(redeal_hands(setup.hands, rng), setup.pile) for _ in range(count - 1)
+        )
     if scenario == "Both matched":
-        return setup, setup
+        return (setup,) * count
     raise ValueError(f"Unknown scenario: {scenario}")
+
+
+def setup_pair(scenario, reference, rng):
+    return scenario_setups(scenario, reference, rng, count=2)
 
 
 def choose_target(candidates, hand_sizes, last_defuse, turn_count, memory_turns, rng):
