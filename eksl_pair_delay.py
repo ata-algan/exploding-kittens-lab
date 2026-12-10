@@ -20,8 +20,10 @@ class CatCard(str):
 
 
 def tagged_setup(rng):
-    setup = random_setup(rng)
+    return tag_setup(random_setup(rng))
 
+
+def tag_setup(setup):
     def tag(cards):
         return tuple(CatCard(card) if card in CAT_CARDS else card for card in cards)
 
@@ -67,42 +69,53 @@ class ScheduledSteal:
         return indices
 
 
-def run_study(trials=10_000, seed=20261211):
+def eligible_trials(trials, seed, settings, make_setup=tagged_setup):
     if trials < 2:
         raise ValueError("Use at least two eligible states.")
     seeds = Random(seed)
     source_rng = Random(seeds.getrandbits(64))
     pair_rng = Random(seeds.getrandbits(64))
     continuation_rng = Random(seeds.getrandbits(64))
-    settings = Settings()
     seats = [index % 3 for index in range(trials)]
     source_rng.shuffle(seats)
-    by_turn = Counter()
     source_paths = 0
-    outcomes = {delay: [] for delay in DELAYS}
-    statuses = {delay: Counter() for delay in DELAYS}
-    anchor_turns = []
     for seat in seats:
         while True:
             source_paths += 1
-            state = GameState.from_setup(tagged_setup(source_rng))
+            state = GameState.from_setup(make_setup(source_rng))
             finished = play_from_state(
                 state, seat, 0, settings, source_rng, focal_policy=pause_at_first_pair,
             )
             if finished is None:
                 break
         original = select_original_pair(state.hands[seat], pair_rng)
+        yield source_paths, seat, state, original, continuation_rng.getrandbits(64)
+
+
+def play_scheduled_attempt(state, seat, original, delay, continuation_seed, settings):
+    policy = ScheduledSteal(original, state.personal_turns[seat], delay)
+    won, _ = play_from_state(
+        state, seat, 0, settings, Random(continuation_seed), focal_policy=policy,
+    )
+    return int(won), policy.status
+
+
+def run_study(trials=10_000, seed=20261211):
+    settings = Settings()
+    by_turn = Counter()
+    outcomes = {delay: [] for delay in DELAYS}
+    statuses = {delay: Counter() for delay in DELAYS}
+    anchor_turns = []
+    for source_paths, seat, state, original, continuation_seed in eligible_trials(trials, seed, settings):
         anchor_turn = state.personal_turns[seat] + 1
         by_turn[anchor_turn] += 1
         anchor_turns.append(anchor_turn)
-        continuation_seed = continuation_rng.getrandbits(64)
         for delay in DELAYS:
-            policy = ScheduledSteal(original, anchor_turn - 1, delay)
-            won, _ = play_from_state(
-                state.fork(), seat, 0, settings, Random(continuation_seed), focal_policy=policy,
+            won, status = play_scheduled_attempt(
+                state.fork(), seat, original, delay, continuation_seed, settings,
             )
-            outcomes[delay].append(int(won))
-            statuses[delay][policy.status] += 1
+            outcomes[delay].append(won)
+            statuses[delay][status] += 1
     return source_paths, by_turn, anchor_turns, outcomes, statuses
 
 
